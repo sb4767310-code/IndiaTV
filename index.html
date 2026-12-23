@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>India TV — Studio & Feed</title>
+  <style>
+    :root {
+      --bg: #0d1017;
+      --panel: #161b26;
+      --panel-2: #1f2736;
+      --text: #f3f6fb;
+      --muted: #9aa6bd;
+      --accent: #ff3b5c;
+      --accent-2: #22c55e;
+      --border: #2c364b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: rgba(13, 16, 23, 0.94);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+    }
+    .brand-wrap { display: flex; align-items: center; gap: 10px; }
+    .brand { font-weight: 800; font-size: 1.05rem; letter-spacing: 0.4px; }
+    .brand span { color: var(--accent); }
+    .btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn.ok { background: #14532d; border-color: var(--accent-2); color: #dcfce7; }
+    .btn.active { outline: 2px solid var(--accent); }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    .drawer {
+      display: none;
+      position: fixed;
+      top: 56px;
+      left: 10px;
+      z-index: 40;
+      width: 260px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+    }
+    .drawer.open { display: block; }
+    .drawer button, .drawer a {
+      display: block;
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      color: var(--text);
+      border: 0;
+      padding: 9px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      text-decoration: none;
+      font-size: 0.9rem;
+    }
+    .drawer button:hover { background: var(--panel-2); }
+
+    main { max-width: 1080px; margin: 0 auto; padding: 14px; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    input, select, textarea {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 0.92rem;
+    }
+    input[type="search"] { flex: 1; min-width: 180px; }
+
+    .stories {
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      margin-bottom: 14px;
+    }
+    .story {
+      min-width: 120px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      font-size: 0.82rem;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .card-body { padding: 12px; }
+    .muted { color: var(--muted); font-size: 0.84rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+
+    .view { display: none; }
+    .view.active { display: block; }
+
+    .studio-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+    .kpi { font-size: 1.5rem; font-weight: 800; margin-top: 6px; }
+
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(0,0,0,0.7);
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 480px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+    }
+    .stack { display: flex; flex-direction: column; gap: 10px; }
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      padding: 10px 16px;
+      border-radius: 999px;
+      z-index: 80;
+      display: none;
+    }
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand-wrap">
+      <button class="btn" id="menuBtn" aria-label="Menu">≡</button>
+      <div class="brand">India <span>TV</span></div>
+    </div>
+    <div class="row">
+      <button class="btn active" data-view="feedView">Home</button>
+      <button class="btn" data-view="studioView">Studio</button>
+      <!-- ১টি নতুন বোতাম: Upload Link -->
+      <button class="btn primary" id="openUploadBtn">+ Upload Link</button>
+      <button class="btn" id="authBtn">Sign In / Switch</button>
+    </div>
+  </header>
+
+  <nav class="drawer" id="drawer">
+    <button data-view="feedView">Home Feed</button>
+    <button data-view="studioView">Creator Studio</button>
+    <button data-tab="watchLater">Watch Later</button>
+    <button data-tab="history">Watch History</button>
+    <button data-tab="drafts">Offline Drafts (নতুন)</button>
+    <button data-tab="reports">Reported Videos</button>
+    <button data-view="settingsView">Settings</button>
+    <hr style="border:0;border-top:1px solid var(--border);margin:6px 0;" />
+    <button id="termsBtn">শর্তাবলি ও প্রাইভেসি</button>
+  </nav>
+
+  <main>
+    <!-- FEED VIEW -->
+    <section class="view active" id="feedView">
+      <div class="toolbar">
+        <input type="search" id="searchInput" placeholder="ভিডিও বা ক্যাটাগরি খুঁজুন..." />
+        <select id="categoryFilter">
+          <option value="ALL">সব ক্যাটাগরি</option>
+          <option value="Mythology">Mythology</option>
+          <option value="Shorts">Shorts</option>
+          <option value="Music">Music</option>
+          <option value="News">News</option>
+        </select>
+        <button class="btn" id="addStoryBtn">+ 24h Story</button>
+      </div>
+
+      <div class="stories" id="storiesBar"></div>
+      <div class="grid" id="videoGrid"></div>
+    </section>
+
+    <!-- STUDIO VIEW (৬টি নতুন ফিচারসহ) -->
+    <section class="view" id="studioView">
+      <div class="row" style="justify-content:space-between;">
+        <h2>Creator Studio</h2>
+        <div class="row">
+          <button class="btn ok" id="exportBackupBtn">6. Export Backup (JSON)</button>
+        </div>
+      </div>
+
+      <div class="studio-grid">
+        <!-- 1. Analytics Overview -->
+        <div class="panel">
+          <div class="muted">1. Analytics Overview</div>
+          <div class="kpi" id="kpiViews">0</div>
+          <div class="muted" id="kpiMeta">0 Videos • 0 Comments</div>
+        </div>
+
+        <!-- 2. Quick Upload / Draft Manager -->
+        <div class="panel">
+          <div class="muted">2. Draft Queue</div>
+          <div class="kpi" id="kpiDrafts">0</div>
+          <div class="actions">
+            <button class="btn" id="publishAllDraftsBtn">সব Draft Publish</button>
+          </div>
+        </div>
+
+        <!-- 3. Playlist / Folder Organizer -->
+        <div class="panel">
+          <div class="muted">3. Playlist Organizer</div>
+          <input id="playlistInput" placeholder="নতুন প্লেলিস্ট নাম..." style="width:100%;margin-top:8px;" />
+          <div class="actions">
+            <button class="btn" id="savePlaylistBtn">Add Folder</button>
+          </div>
+          <div class="muted" id="playlistList" style="margin-top:8px;"></div>
+        </div>
+
+        <!-- 4. Monetization Readiness Check -->
+        <div class="panel">
+          <div class="muted">4. Monetization Readiness</div>
+          <div class="kpi" id="monoScore">0 / 3</div>
+          <div class="muted" id="monoHint">Profile, Upload ও Policy চেক করুন</div>
+        </div>
+      </div>
+
+      <!-- 5. Comment Moderation -->
+      <div class="panel" style="margin-top:12px;">
+        <h3>5. Comment Moderation</h3>
+        <div id="moderationList" class="stack"></div>
+      </div>
+    </section>
+
+    <!-- SETTINGS VIEW -->
+    <section class="view" id="settingsView">
+      <h2>Settings</h2>
+      <div class="panel stack" style="max-width:520px;">
+        <label class="muted">Creator Name</label>
+        <input id="creatorNameInput" placeholder="আপনার নাম লিখুন" />
+        <label class="muted">Firebase Domain Note</label>
+        <div class="muted">Google Sign-In-এর জন্য Firebase Authorized Domains-এ আপনার GitHub Pages ডোমেইন যুক্ত রাখুন।</div>
+        <button class="btn primary" id="saveSettingsBtn">Save Settings</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- UPLOAD MODAL -->
+  <div class="modal-backdrop" id="uploadModal">
+    <div class="modal stack">
+      <h3>নতুন ভিডিও / Short লিংক যুক্ত করুন</h3>
+      <input id="vidTitle" placeholder="ভিডিওর শিরোনাম" />
+      <input id="vidUrl" placeholder="MP4 বা স্ট্রিমিং লিংক (https://...)" />
+      <select id="vidCat">
+        <option value="Mythology">Mythology</option>
+        <option value="Shorts">Shorts</option>
+        <option value="Music">Music</option>
+        <option value="News">News</option>
+      </select>
+      <div class="row">
+        <button class="btn primary" id="publishVidBtn">Publish Now</button>
+        <button class="btn" id="saveDraftBtn">Save Draft</button>
+        <button class="btn" data-close="uploadModal">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- INFO / POLICY MODAL -->
+  <div class="modal-backdrop" id="infoModal">
+    <div class="modal stack">
+      <h3 id="infoTitle">তথ্য</h3>
+      <div id="infoBody" class="muted" style="white-space:pre-line;"></div>
+      <button class="btn" data-close="infoModal">বন্ধ করুন</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // এখানে আপনার আগের Firebase config বসিয়ে নেবেন
+    const FIREBASE_CONFIG = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT.firebaseapp.com",
+      databaseURL: "https://YOUR_PROJECT-default-rtdb.firebaseio.com",
+      projectId: "YOUR_PROJECT_ID"
+    };
+
+    const STORAGE_KEY = "india_tv_state_v2";
+    const defaultState = {
+      user: { name: "Guest Creator", signedIn: false },
+      videos: [
+        { id: "v1", title: "Demo Bhakti Short", category: "Shorts", url: "", views: 12, comments: ["খুব সুন্দর!"] },
+        { id: "v2", title: "Mythology Story Preview", category: "Mythology", url: "", views: 34, comments: [] }
+      ],
+      drafts: [],
+      stories: [{ id: "s1", text: "আজকের আপডেট লাইভ!" }],
+      watchLater: [],
+      history: [],
+      reports: [],
+      playlists: ["Featured"]
+    };
+
+    let state = loadState();
+    let activeTab = "all";
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? { ...defaultState, ...JSON.parse(raw) } : structuredClone(defaultState);
+      } catch {
+        return structuredClone(defaultState);
+      }
+    }
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderAll();
+    }
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    function switchView(viewId) {
+      document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+      document.getElementById(viewId).classList.add("active");
+      document.querySelectorAll("header [data-view]").forEach(b => {
+        b.classList.toggle("active", b.dataset.view === viewId);
+      });
+      document.getElementById("drawer").classList.remove("open");
+    }
+
+    function renderStories() {
+      const bar = document.getElementById("storiesBar");
+      bar.innerHTML = state.stories.map(s => `<div class="story">⏱ 24h<br><b>${escapeHtml(s.text)}</b></div>`).join("");
+    }
+
+    function renderVideos() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const cat = document.getElementById("categoryFilter").value;
+      const grid = document.getElementById("videoGrid");
+
+      let list = state.videos.slice();
+      if (activeTab === "watchLater") list = list.filter(v => state.watchLater.includes(v.id));
+      if (activeTab === "history") list = list.filter(v => state.history.includes(v.id));
+      if (activeTab === "reports") list = list.filter(v => state.reports.includes(v.id));
+      if (activeTab === "drafts") {
+        grid.innerHTML = state.drafts.length
+          ? state.drafts.map(d => `
+              <div class="card"><div class="card-body">
+                <b>[Draft] ${escapeHtml(d.title)}</b>
+                <div class="muted">${escapeHtml(d.category)}</div>
+                <div class="actions">
+                  <button class="btn ok" onclick="publishDraft('${d.id}')">Publish</button>
+                  <button class="btn" onclick="deleteDraft('${d.id}')">Delete</button>
+                </div>
+              </div></div>`).join("")
+          : `<div class="muted">কোনো Draft নেই।</div>`;
+        return;
+      }
+
+      if (cat !== "ALL") list = list.filter(v => v.category === cat);
+      if (q) list = list.filter(v => v.title.toLowerCase().includes(q) || v.category.toLowerCase().includes(q));
+
+      grid.innerHTML = list.map(v => `
+        <div class="card">
+          <div class="card-body">
+            <b>${escapeHtml(v.title)}</b>
+            <div class="muted">${escapeHtml(v.category)} • ${v.views} views</div>
+            <div class="actions">
+              <button class="btn" onclick="watchVideo('${v.id}')">Watch</button>
+              <button class="btn" onclick="toggleWatchLater('${v.id}')">Watch Later</button>
+              <button class="btn" onclick="addComment('${v.id}')">Comment (${v.comments.length})</button>
+              <button class="btn" onclick="reportVideo('${v.id}')">Report</button>
+            </div>
+          </div>
+        </div>
+      `).join("") || `<div class="muted">কোনো ভিডিও পাওয়া যায়নি।</div>`;
+    }
+
+    function renderStudio() {
+      const totalViews = state.videos.reduce((sum, v) => sum + (v.views || 0), 0);
+      const totalComments = state.videos.reduce((sum, v) => sum + (v.comments?.length || 0), 0);
+      document.getElementById("kpiViews").textContent = totalViews;
+      document.getElementById("kpiMeta").textContent = `${state.videos.length} Videos • ${totalComments} Comments`;
+      document.getElementById("kpiDrafts").textContent = state.drafts.length;
+      document.getElementById("playlistList").textContent = state.playlists.join(", ");
+
+      let score = 0;
+      if (state.user.name && state.user.name !== "Guest Creator") score++;
+      if (state.videos.length >= 2) score++;
+      if (state.user.signedIn) score++;
+      document.getElementById("monoScore").textContent = `${score} / 3`;
+
+      const mod = document.getElementById("moderationList");
+      const items = [];
+      state.videos.forEach(v => {
+        (v.comments || []).forEach((c, idx) => {
+          items.push(`<div class="row" style="justify-content:space-between;">
+            <span><b>${escapeHtml(v.title)}:</b> ${escapeHtml(c)}</span>
+            <button class="btn" onclick="deleteComment('${v.id}', ${idx})">Delete</button>
+          </div>`);
+        });
+      });
+      mod.innerHTML = items.join("") || `<div class="muted">মডারেট করার মতো কমেন্ট নেই।</div>`;
+    }
+
+    function renderAll() {
+      document.getElementById("authBtn").textContent = state.user.signedIn ? state.user.name : "Sign In / Switch";
+      document.getElementById("creatorNameInput").value = state.user.name;
+      renderStories();
+      renderVideos();
+      renderStudio();
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    }
+
+    window.watchVideo = id => {
+      const v = state.videos.find(x => x.id === id);
+      if (!v) return;
+      v.views = (v.views || 0) + 1;
+      if (!state.history.includes(id)) state.history.unshift(id);
+      saveState();
+      openInfo(v.title, `Category: ${v.category}\nLink: ${v.url || "ডেমো এন্ট্রি"}`);
+    };
+    window.toggleWatchLater = id => {
+      state.watchLater = state.watchLater.includes(id)
+        ? state.watchLater.filter(x => x !== id)
+        : [id, ...state.watchLater];
+      saveState();
+      toast("Watch Later আপডেট হয়েছে");
+    };
+    window.addComment = id => {
+      const text = prompt("কমেন্ট লিখুন:");
+      if (!text) return;
+      const v = state.videos.find(x => x.id === id);
+      v.comments.push(text.trim());
+      saveState();
+      toast("কমেন্ট যুক্ত হয়েছে");
+    };
+    window.reportVideo = id => {
+      if (!state.reports.includes(id)) state.reports.push(id);
+      saveState();
+      toast("ভিডিও রিপোর্ট করা হয়েছে");
+    };
+    window.publishDraft = id => {
+      const d = state.drafts.find(x => x.id === id);
+      if (!d) return;
+      state.drafts = state.drafts.filter(x => x.id !== id);
+      state.videos.unshift({ ...d, views: 0, comments: [] });
+      saveState();
+      toast("Draft Publish হয়েছে");
+    };
+    window.deleteDraft = id => {
+      state.drafts = state.drafts.filter(x => x.id !== id);
+      saveState();
+    };
+    window.deleteComment = (vidId, idx) => {
+      const v = state.videos.find(x => x.id === vidId);
+      if (!v) return;
+      v.comments.splice(idx, 1);
+      saveState();
+    };
+
+    function openInfo(title, body) {
+      document.getElementById("infoTitle").textContent = title;
+      document.getElementById("infoBody").textContent = body;
+      document.getElementById("infoModal").classList.add("open");
+    }
+
+    document.getElementById("menuBtn").onclick = () => document.getElementById("drawer").classList.toggle("open");
+    document.querySelectorAll("[data-view]").forEach(el => el.onclick = () => switchView(el.dataset.view));
+    document.querySelectorAll("[data-tab]").forEach(el => el.onclick = () => {
+      activeTab = el.dataset.tab;
+      switchView("feedView");
+      renderVideos();
+    });
+    document.getElementById("openUploadBtn").onclick = () => document.getElementById("uploadModal").classList.add("open");
+    document.querySelectorAll("[data-close]").forEach(el => el.onclick = () => document.getElementById(el.dataset.close).classList.remove("open"));
+
+    document.getElementById("publishVidBtn").onclick = () => {
+      const title = document.getElementById("vidTitle").value.trim();
+      if (!title) return toast("শিরোনাম দিন");
+      state.videos.unshift({
+        id: "v_" + Date.now(),
+        title,
+        url: document.getElementById("vidUrl").value.trim(),
+        category: document.getElementById("vidCat").value,
+        views: 0,
+        comments: []
+      });
+      document.getElementById("uploadModal").classList.remove("open");
+      saveState();
+      toast("ভিডিও প্রকাশিত হয়েছে");
+    };
+
+    document.getElementById("saveDraftBtn").onclick = () => {
+      const title = document.getElementById("vidTitle").value.trim() || "Untitled Draft";
+      state.drafts.unshift({
+        id: "d_" + Date.now(),
+        title,
+        url: document.getElementById("vidUrl").value.trim(),
+        category: document.getElementById("vidCat").value
+      });
+      document.getElementById("uploadModal").classList.remove("open");
+      saveState();
+      toast("Draft সেভ হয়েছে");
+    };
+
+    document.getElementById("publishAllDraftsBtn").onclick = () => {
+      while (state.drafts.length) {
+        const d = state.drafts.shift();
+        state.videos.unshift({ ...d, views: 0, comments: [] });
+      }
+      saveState();
+      toast("সব Draft Publish হয়েছে");
+    };
+
+    document.getElementById("savePlaylistBtn").onclick = () => {
+      const p = document.getElementById("playlistInput").value.trim();
+      if (!p) return;
+      if (!state.playlists.includes(p)) state.playlists.push(p);
+      document.getElementById("playlistInput").value = "";
+      saveState();
+    };
+
+    document.getElementById("exportBackupBtn").onclick = () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "india-tv-backup.json";
+      a.click();
+      toast("JSON ব্যাকআপ ডাউনলোড হয়েছে");
+    };
+
+    document.getElementById("addStoryBtn").onclick = () => {
+      const text = prompt("24h Story লিখুন:");
+      if (!text) return;
+      state.stories.unshift({ id: "s_" + Date.now(), text: text.trim() });
+      saveState();
+    };
+
+    document.getElementById("authBtn").onclick = () => {
+      const name = prompt("Account Switch / Name লিখুন:", state.user.name);
+      if (!name) return;
+      state.user = { name: name.trim(), signedIn: true };
+      saveState();
+      toast("অ্যাকাউন্ট আপডেট হয়েছে");
+    };
+
+    document.getElementById("saveSettingsBtn").onclick = () => {
+      state.user.name = document.getElementById("creatorNameInput").value.trim() || "Guest Creator";
+      saveState();
+      toast("Settings সেভ হয়েছে");
+    };
+
+    document.getElementById("termsBtn").onclick = () => {
+      openInfo("শর্তাবলি ও প্রাইভেসি", "ব্যবহারকারীর পোস্ট করা লিংক ও কমেন্টের দায়ভার সংশ্লিষ্ট ক্রিয়েটরের। কপিরাইট লঙ্ঘন করলে Report অপশনে জানানো যাবে।");
+    };
+
+    document.getElementById("searchInput").oninput = renderVideos;
+    document.getElementById("categoryFilter").onchange = renderVideos;
+
+    renderAll();
+  </script>
+</body>
+</html>
